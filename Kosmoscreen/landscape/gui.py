@@ -376,9 +376,6 @@ class Application:
 
 
 def launch(project_path=None):
-    # Если переносимый Python находится в WindowsApps, загрузчик Tcl иногда недоступен,
-    # хотя Python может читать сами сценарии. Для этого случая setup.ps1 копирует
-    # ресурсы Tcl/Tk из дистрибутива Python в локальное виртуальное окружение.
     local_tcl = Path(sys.prefix)/"tcl"
     if (local_tcl/"tcl8.6"/"init.tcl").is_file():
         os.environ["TCL_LIBRARY"] = str(local_tcl/"tcl8.6")
