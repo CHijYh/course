@@ -102,7 +102,6 @@ def build_objects(features, surface, crs, parameters, worldcover=None):
         if not coords or any(len(c) < 2 or not (-180 <= float(c[0]) <= 180 and -90 <= float(c[1]) <= 90) for c in coords):
             raise ProjectError("Неверные координаты WGS84.")
         x, y = transform("EPSG:4326", crs, [c[0] for c in coords], [c[1] for c in coords])
-        # Округление до 0,000001 мм (одного нанометра) устраняет погрешность пересчёта координат.
         return [(round((a-surface.bounds[0])*scale, 6), round((b-surface.bounds[1])*scale, 6)) for a, b in zip(x, y)]
 
     def polygon(geometry):
@@ -133,7 +132,6 @@ def build_objects(features, surface, crs, parameters, worldcover=None):
                 if not all(inside(p) for p in poly):
                     crossing_buildings.append(poly)
                     raise ProjectError("Здание пересекает границу участка.")
-                # Даже если здание отключено или выходит за лимит, его контур остаётся закрытым для посадки деревьев.
                 footprints.append(poly)
                 if not parameters.buildings or count_buildings >= parameters.max_buildings:
                     raise ProjectError("Здания отключены или достигнут лимит.")
@@ -159,13 +157,11 @@ def build_objects(features, surface, crs, parameters, worldcover=None):
 
     tree_count = 0
 
-    # По ограничивающим прямоугольникам отбрасываем далёкие здания до точного расчёта расстояний.
     def indexed(polygons):
         return [(p, min(x for x, y in p), min(y for x, y in p),
                  max(x for x, y in p), max(y for x, y in p)) for p in polygons]
 
     obstacles = indexed(footprints)
-    # Все соседи в пределах проверяемого расстояния лежат в этой ячейке или в одной из восьми соседних.
     largest_diameter = max((positive_number(props.get(key)) or 0
                             for _, props, _ in points for key in ("diameter_crown", "diameter_trunk")), default=0)
     bucket_size = max(parameters.tree_spacing_m * scale, 5 * scale, largest_diameter * scale,
