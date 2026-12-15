@@ -1,12 +1,4 @@
-"""Двумерный градиентный шум с интерполяцией по полиному пятой степени Перлина (2002).
-
-Алгоритм реализован самостоятельно на NumPy. Для двумерной решётки выбран свой набор
-градиентов, а перестановка строится по заданному начальному значению генератора.
-Описание метода Перлина: https://doi.org/10.1145/566654.566636
-Спектральный синтез описан у Фарра, Якоба и Хамфриса в третьем издании PBRT, раздел 10.6.3:
-https://www.pbr-book.org/3ed-2018/Texture/Noise#NoiseIdiomsandSpectralSynthesis
-Подробнее об использованных источниках см. в docs/PROCEDURAL_GENERATOR.md.
-"""
+"""Двумерный градиентный шум с интерполяцией по полиному пятой степени Перлина (2002)."""
 from __future__ import annotations
 
 import random
@@ -14,8 +6,7 @@ import random
 import numpy as np
 
 
-PERLIN_DOI = "https://doi.org/10.1145/566654.566636"
-PBRT_NOISE_URL = "https://www.pbr-book.org/3ed-2018/Texture/Noise#NoiseIdiomsandSpectralSynthesis"
+
 BASE_WAVELENGTH_M = 600.0
 HEIGHT_ORIGIN_M = 850.0
 HEIGHT_AMPLITUDE_M = 180.0
@@ -23,7 +14,7 @@ OCTAVES = 4
 PERSISTENCE = 0.5
 LACUNARITY = 2.0
 
-# Для двумерной решётки выбраны восемь единичных векторов с равным угловым шагом.
+
 _DIAGONAL = 1.0 / np.sqrt(2.0)
 _GRADIENTS = np.array([(1, 0), (_DIAGONAL, _DIAGONAL), (0, 1),
                        (-_DIAGONAL, _DIAGONAL), (-1, 0),
@@ -40,7 +31,6 @@ def permutation_for_seed(seed: int) -> list[int]:
 
 
 class GradientNoise2D:
-    """Вычислить непрерывное поле шума на решётке с шагом 1 и периодом 256 по каждой оси."""
 
     def __init__(self, permutation):
         values = np.asarray(permutation)
@@ -57,7 +47,6 @@ class GradientNoise2D:
         ix = np.remainder(floor_x, 256).astype(np.int64)
         iy = np.remainder(floor_y, 256).astype(np.int64)
         dx, dy = x - floor_x, y - floor_y
-        # По формуле Перлина (2002, раздел 3) первая и вторая производные равны нулю в точках 0 и 1.
         u = 6 * dx**5 - 15 * dx**4 + 10 * dx**3
         v = 6 * dy**5 - 15 * dy**4 + 10 * dy**3
         result = np.zeros(x.shape)
@@ -73,12 +62,7 @@ class GradientNoise2D:
 def normalized_octave_noise(x_m, y_m, noise, *, octaves=OCTAVES,
                             persistence=PERSISTENCE, lacunarity=LACUNARITY,
                             wavelength_m=BASE_WAVELENGTH_M):
-    """Вычислить спектральную сумму по методу из раздела 10.6.3 PBRT.
 
-    Функция принимает двумерное поле шума и целое число октав. Сумма нормируется по весам.
-    Фильтрация по производным и дробная последняя октава из трёхмерной модели PBRT здесь
-    не используются. По умолчанию частота удваивается, в реализации PBRT множитель равен 1,99.
-    """
     if type(octaves) is not int or not 1 <= octaves <= 16:
         raise ValueError("Количество октав должно быть целым числом 1–16.")
     if not np.isfinite(persistence) or not 0 < persistence <= 1:
@@ -99,7 +83,6 @@ def normalized_octave_noise(x_m, y_m, noise, *, octaves=OCTAVES,
 
 
 def terrain_heights(x_m, y_m, noise: GradientNoise2D):
-    """Получить высоты искусственной DEM с помощью спектрального синтеза шума Перлина."""
     return HEIGHT_ORIGIN_M + HEIGHT_AMPLITUDE_M * normalized_octave_noise(x_m, y_m, noise)
 
 
