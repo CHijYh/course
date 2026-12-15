@@ -42,7 +42,7 @@ def fill_nodata(values, invalid, inside, affine=None, metric_centers=None):
     bad = np.argwhere(invalid)
     if not len(good):
         raise ProjectError("В DEM нет корректных высот.")
-    # На небольшом фрагменте DEM можно сравнить расстояния до всех центров с исходными измерениями.
+
     def positions(indices):
         if metric_centers is not None:
             return metric_centers[indices[:, 0], indices[:, 1]]
@@ -96,7 +96,7 @@ def load_raster(path, working_crs, bounds, *, rgb=False):
                 raise ProjectError("Размер растра должен быть не менее 2 × 2 пикселей.")
             if abs(source.transform.determinant) < 1e-20:
                 raise ProjectError("Вырожденная геопривязка растра.")
-            # Дополнительные точки вдоль границ нужны также для повёрнутых растров и географических систем координат.
+
             left, bottom, right, top = transform_bounds(working_crs, source.crs, *bounds, densify_pts=41)
             inv = ~source.transform
             corners = [(inv.a*x+inv.b*y+inv.c, inv.d*x+inv.e*y+inv.f) for x in (left, right) for y in (bottom, top)]
@@ -111,8 +111,6 @@ def load_raster(path, working_crs, bounds, *, rgb=False):
             affine = source.window_transform(window)
             indexes = [1, 2, 3] if rgb else [1]
             data = source.read(indexes, window=window, masked=True)
-            # Ноль в одном из каналов RGB допустим даже у пикселя с данными.
-            # Используем маску набора данных: альфа-канал, внутреннюю маску или объединение масок валидности RGB по ИЛИ.
             invalid = ((source.dataset_mask(window=window) == 0) if rgb else np.any(np.ma.getmaskarray(data), axis=0))
             invalid = invalid | ~np.all(np.isfinite(data.data), axis=0)
             values = data.data.astype(float)
