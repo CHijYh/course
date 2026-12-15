@@ -51,7 +51,6 @@ def check_mesh(mesh: Mesh, *, require_single=True) -> dict:
         if ra != rb:
             parent[rb] = ra
     components = len({root(i) for i in np.unique(f).tolist()})
-    # Сдвиг к началу координат уменьшает потерю точности при вычитании близких больших чисел.
     t = (v - v.mean(axis=0))[f]
     volume = float(np.sum(t[:, 0] * np.cross(t[:, 1], t[:, 2])) / 6)
     report = {"vertices": len(v), "triangles": len(f), "finite": True,
@@ -78,7 +77,6 @@ def write_stl(mesh: Mesh, destination: str | Path):
     """Записать двоичный STL младшим байтом вперёд и проверить геометрию после преобразования в float32."""
     destination = Path(destination)
     require_valid(mesh)
-    # В STL координаты 32-разрядные. Проверяем их с той же точностью, с которой они попадут в файл.
     quantized = Mesh(mesh.vertices.astype(np.float32), mesh.faces, mesh.name + " (float32)")
     require_valid(quantized)
     n, _ = normals(quantized)
