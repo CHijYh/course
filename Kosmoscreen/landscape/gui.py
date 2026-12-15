@@ -201,7 +201,6 @@ class Application:
         data["parameters"] = values
         data["inputs"] = {key: var.get() for key, var in self.paths.items() if var.get()}
         entered = {key: float(self.entries[key].get().replace(",", ".")) for key in ("lon", "lat", "width_m", "height_m")}
-        # Сохраняем явно заданные границы без округления, если пользователь не менял область.
         if "bounds" in data["area"]:
             from rasterio.warp import transform
             crs, b = self.project.coordinates()
@@ -257,7 +256,6 @@ class Application:
                        self.scene_export_button, self.open_button, self.save_button):
             button.configure(state="disabled")
         self.status.set("Выполняется…")
-        # Блокируем редактирование на время расчёта, чтобы настройки в окне соответствовали результату.
         def freeze(widget):
             for child in widget.winfo_children():
                 if isinstance(child, (ttk.Entry, ttk.Checkbutton)):
@@ -358,7 +356,6 @@ class Application:
     def view(self, mode="scene"):
         if self.result is None or self.busy:
             return
-        # Отдельный процесс позволяет Tk и VTK независимо обрабатывать события своих окон.
         folder = self.project.output / "preview" if self.result[1] is None else self.project.output
         try:
             process = subprocess.Popen([sys.executable, "-m", "landscape", "view", str(folder/"scene.npz"), "--mode", mode],
