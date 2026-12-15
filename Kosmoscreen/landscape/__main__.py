@@ -34,6 +34,9 @@ def main(argv=None):
     view.add_argument("--contour-interval", type=float, default=10.0, help="Шаг изолиний в метрах")
     view.add_argument("--top", action="store_true", help="Вид сверху")
     view.add_argument("--screenshot")
+    export = sub.add_parser("export", help="Сохранить сцену NPZ в OBJ или GLB")
+    export.add_argument("scene", help="Путь к scene.npz")
+    export.add_argument("destination", help="Выходной файл .obj или .glb")
     inspect = sub.add_parser("inspect", help="Проверить бинарный STL")
     inspect.add_argument("stl")
     args = parser.parse_args(argv)
@@ -49,6 +52,11 @@ def main(argv=None):
         elif args.command == "view":
             from .viewer import show
             show(args.scene, args.mode, args.screenshot, contour_interval=args.contour_interval, top_view=args.top)
+        elif args.command == "export":
+            from .pipeline import load_scene
+            from .scene_export import export_scene
+            scene, _ = load_scene(args.scene)
+            print(f"Сцена сохранена в {export_scene(scene, args.destination)}")
         elif args.command == "inspect":
             from .mesh import read_stl, require_valid
             from .union import as_manifold

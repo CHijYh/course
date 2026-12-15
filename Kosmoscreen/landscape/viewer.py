@@ -12,6 +12,9 @@ from .contours import contour_lines, terrain_heights, top_faces
 from .project import ProjectError
 
 
+SCENE_COLORS = {"base": "#b8ac92", "building": "#e8ded0", "trunk": "#826348", "crown": "#55986a"}
+
+
 def show(path, mode="scene", screenshot=None, *, contour_interval=10.0, top_view=False):
     os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir())/"kosmoscreen-matplotlib"))
     import pyvista as pv
@@ -63,9 +66,8 @@ def show(path, mode="scene", screenshot=None, *, contour_interval=10.0, top_view
                 np.column_stack((np.full(len(triangles), 3), triangles)).ravel())
 
     def draw_objects(edges=False):
-        colors = {"building": "#e8ded0", "trunk": "#826348", "crown": "#55986a"}
         for kind, data in groups.items():
-            plotter.add_mesh(data, color=colors[kind], smooth_shading=kind == "crown",
+            plotter.add_mesh(data, color=SCENE_COLORS[kind], smooth_shading=kind == "crown",
                              ambient=.3, show_edges=edges, edge_color="#31434b")
 
     def draw_contours(surface):
@@ -124,7 +126,7 @@ def show(path, mode="scene", screenshot=None, *, contour_interval=10.0, top_view
             draw_objects(edges=True)
         else:
             top = top_faces(scene.terrain)
-            plotter.add_mesh(polydata(scene.terrain, scene.terrain.faces[~top]), color="#b8ac92", ambient=.3)
+            plotter.add_mesh(polydata(scene.terrain, scene.terrain.faces[~top]), color=SCENE_COLORS["base"], ambient=.3)
             surface = polydata(scene.terrain, scene.terrain.faces[top])
             if selected == "contours":
                 try:

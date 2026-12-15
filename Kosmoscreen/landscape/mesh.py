@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -82,8 +83,8 @@ def write_stl(mesh: Mesh, destination: str | Path):
     require_valid(quantized)
     n, _ = normals(quantized)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".tmp")
-    try:
+    with TemporaryDirectory(dir=destination.parent) as staging:
+        temporary = Path(staging) / destination.name
         with temporary.open("wb") as stream:
             stream.write(b"Kosmoscreen | coordinates in millimetres | binary STL".ljust(80, b" "))
             stream.write(struct.pack("<I", len(mesh.faces)))
@@ -98,8 +99,6 @@ def write_stl(mesh: Mesh, destination: str | Path):
         result["manifold_status"] = str(body.status())
         temporary.replace(destination)
         return result
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def read_stl(path: str | Path) -> Mesh:

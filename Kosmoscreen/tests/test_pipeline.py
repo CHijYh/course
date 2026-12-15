@@ -56,6 +56,54 @@ def test_seeded_objects_and_mesh_reproducible(project):
     assert generated[0]["enlarged"]["trunk_diameter"]["to_mm"] == 1.2
 
 
+@pytest.mark.parametrize("extension", ["obj", "glb"])
+def test_export_saved_preview(project, tmp_path, extension):
+    from io import BytesIO
+    import struct
+    from PIL import Image
+    from vtkmodules.vtkIOGeometry import vtkGLTFReader, vtkOBJReader
+    from landscape.__main__ import main
+    from landscape.pipeline import save_preview
+
+    scene, _, report = build_model(project, preview=True)
+    source = save_preview(scene, report, project.output)
+    path = tmp_path / "экспорт" / f"Мой ландшафт.{extension}"
+    assert main(["export", str(source), str(path)]) == 0
+    reader = vtkGLTFReader() if extension == "glb" else vtkOBJReader()
+    reader.SetFileName(str(path))
+    reader.Update()
+    output = reader.GetOutput()
+    assert output.GetNumberOfCells() == len(scene.terrain.faces) + sum(len(m.faces) for _, m in scene.objects)
+
+    if extension == "obj":
+        lines = path.read_text(encoding="utf-8").splitlines()
+        assert sum(line.startswith("o ") for line in lines) == len(scene.objects) + 1
+        assert output.GetBounds()[:4] == pytest.approx((0, scene.dimensions[0], 0, scene.dimensions[1]))
+        library = next(line[7:] for line in lines if line.startswith("mtllib "))
+        materials = (path.parent / library).read_text(encoding="utf-8").splitlines()
+        texture = next(line[7:] for line in materials if line.startswith("map_Kd "))
+        image = path.parent / texture
+    else:
+        raw = path.read_bytes()
+        assert struct.unpack_from("<4sII", raw) == (b"glTF", 2, len(raw))
+        json_length, = struct.unpack_from("<I", raw, 12)
+        document = json.loads(raw[20:20 + json_length])
+        assert len(document["nodes"]) == len(scene.objects) + 1
+        primitive = document["meshes"][0]["primitives"][0]
+        position = document["accessors"][primitive["attributes"]["POSITION"]]
+        assert position["max"] == pytest.approx([scene.dimensions[0]/1000, scene.terrain.vertices[:, 2].max()/1000, 0])
+        assert position["min"] == pytest.approx([0, 0, -scene.dimensions[1]/1000])
+        binary = memoryview(raw)[28 + json_length:]
+        uv = document["accessors"][primitive["attributes"]["TEXCOORD_0"]]
+        uv_offset = document["bufferViews"][uv["bufferView"]]["byteOffset"]
+        coords = np.frombuffer(binary, dtype="<f4", count=uv["count"] * 2, offset=uv_offset).reshape(-1, 2)
+        np.testing.assert_allclose(coords[:, 1], 1 - scene.terrain.vertices[:, 1] / scene.dimensions[1])
+        view = document["bufferViews"][document["images"][0]["bufferView"]]
+        image = BytesIO(binary[view["byteOffset"]:view["byteOffset"] + view["byteLength"]])
+    with Image.open(image) as saved:
+        np.testing.assert_array_equal(saved, scene.texture)
+
+
 def test_skip_invalid_buildings_and_tree_collisions(project):
     crs, bounds, dem, rgb = load_inputs(project)
     surface = sample_surface(dem, crs, bounds, project.parameters)

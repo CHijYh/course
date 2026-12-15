@@ -111,8 +111,12 @@ class Application:
         self.build_button.pack(side="left", padx=7)
         self.view_button = ttk.Button(actions, text="Открыть просмотр", command=self.view, state="disabled")
         self.view_button.pack(side="left", padx=7)
-        self.export_button = ttk.Button(actions, text="Экспортировать STL", command=lambda: self.start("export"), state="disabled")
-        self.export_button.pack(side="left", padx=7)
+        self.scene_export_button = ttk.Menubutton(actions, text="Экспорт сцены", state="disabled")
+        formats = tk.Menu(self.scene_export_button, tearoff=False)
+        for extension in ("stl", "obj", "glb"):
+            formats.add_command(label=f"{extension.upper()}…", command=lambda ext=extension: self.choose_export(ext))
+        self.scene_export_button.configure(menu=formats)
+        self.scene_export_button.pack(side="left", padx=7)
         self.status = tk.StringVar(value="Готов к работе")
         ttk.Label(body, textvariable=self.status).pack(anchor="w", pady=(0, 4))
         self.progress = ttk.Progressbar(body, mode="indeterminate")
@@ -140,7 +144,7 @@ class Application:
         if not self.loading:
             self.result = None
             self.view_button.configure(state="disabled")
-            self.export_button.configure(state="disabled")
+            self.scene_export_button.configure(state="disabled")
             self.status.set("Чтобы применить изменения, нажмите «Построить сцену».")
 
     def open_project(self, path=None):
@@ -224,7 +228,20 @@ class Application:
         except (ValueError, OSError) as exc:
             messagebox.showerror("Параметры проекта", str(exc))
 
-    def start(self, action):
+    def choose_export(self, extension):
+        if self.busy or self.result is None:
+            return
+        path = filedialog.asksaveasfilename(
+            parent=self.root, title=f"Экспорт сцены в {extension.upper()}",
+            initialdir=self.project.output, initialfile=f"model.{extension}",
+            defaultextension=f".{extension}", filetypes=[(extension.upper(), f"*.{extension}")])
+        if path:
+            if Path(path).suffix.lower() != f".{extension}":
+                messagebox.showerror("Имя файла", f"Укажите файл с расширением .{extension}.")
+                return
+            self.start("export" if extension == "stl" else "scene_export", Path(path))
+
+    def start(self, action, destination=None):
         if self.busy:
             return
         try:
@@ -232,11 +249,12 @@ class Application:
         except (ValueError, OSError) as exc:
             messagebox.showerror("Проверьте параметры", str(exc))
             return
-        if action == "export" and self.result is None:
+        if action in ("export", "scene_export") and self.result is None:
             return
         self.busy = True
         self.progress.start(10)
-        for button in (self.check_button, self.build_button, self.view_button, self.export_button, self.open_button, self.save_button):
+        for button in (self.check_button, self.build_button, self.view_button,
+                       self.scene_export_button, self.open_button, self.save_button):
             button.configure(state="disabled")
         self.status.set("Выполняется…")
         # Блокируем редактирование на время расчёта, чтобы настройки в окне соответствовали результату.
@@ -268,17 +286,22 @@ class Application:
                 elif action == "build":
                     result = build_model(project, lambda text: self.messages.put(("log", text)), preview=True)
                     save_preview(result[0], result[2], project.output)
-                else:
+                elif action == "scene_export":
+                    from .scene_export import export_scene
                     result = previous
-                    if result[1] is None:
-                        scene, _, report = result
+                    export_scene(result[0], destination)
+                    self.messages.put(("log", f"Сцена сохранена в {destination}"))
+                else:
+                    scene, mesh, report = previous
+                    report = copy.deepcopy(report)
+                    if mesh is None:
                         mesh = prepare_print(scene, report, lambda text: self.messages.put(("log", text)))
-                        result = scene, mesh, report
-                    save_result(*result, project.output)
-                    self.messages.put(("log", f"STL: {project.output/'model.stl'}"))
+                    result = scene, mesh, report
+                    save_result(*result, project.output, stl_path=destination)
+                    self.messages.put(("log", f"STL: {destination}"))
                 self.messages.put(("done", (result, project, action)))
             except Exception as exc:
-                self.messages.put(("error", str(exc)))
+                self.messages.put(("error", (action, str(exc))))
         threading.Thread(target=worker, daemon=True).start()
 
     def poll(self):
@@ -302,7 +325,8 @@ class Application:
                     if kind == "done":
                         self.result, self.project, action = value
                         text = {"check": "Проверка данных завершена", "build": "Сцена готова. Объединение для печати выполняется только при экспорте STL.",
-                                "export": "STL сохранён и проверен. Проверка слайсером выполняется отдельно."}[action]
+                                "export": "STL сохранён и проверен. Проверка слайсером выполняется отдельно.",
+                                "scene_export": "Экспорт сцены завершён."}[action]
                         self.status.set(text)
                         self.append(text)
                         if action == "build":
@@ -317,13 +341,16 @@ class Application:
                                 else:
                                     del self.viewers[mode]
                     else:
-                        self.result = None
+                        action, error = value
+                        export_error = action in ("export", "scene_export")
+                        if not export_error:
+                            self.result = None
                         self.status.set("Ошибка. Подробности в журнале.")
-                        self.append(value)
-                        messagebox.showerror("Построение остановлено", value)
+                        self.append(error)
+                        messagebox.showerror("Ошибка экспорта" if export_error else "Построение остановлено", error)
                     if self.result:
                         self.view_button.configure(state="normal")
-                        self.export_button.configure(state="normal")
+                        self.scene_export_button.configure(state="normal")
         except queue.Empty:
             pass
         self.root.after(100, self.poll)

@@ -193,20 +193,23 @@ def save_report(report, destination):
     destination.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
 
 
-def save_result(scene, mesh, report, output):
+def save_result(scene, mesh, report, output, *, stl_path=None):
     output = Path(output)
+    stl_path = output / "model.stl" if stl_path is None else Path(stl_path)
     output.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     try:
-        report["stl_validation"] = write_stl(mesh, output / "model.stl")
-        report["stl_bytes"] = (output / "model.stl").stat().st_size
-        report["stl_sha256"] = file_hash(output / "model.stl")
+        report["stl_path"] = str(stl_path)
+        report["stl_validation"] = write_stl(mesh, stl_path)
+        report["stl_bytes"] = stl_path.stat().st_size
+        report["stl_sha256"] = file_hash(stl_path)
         report["timings_seconds"]["export"] = round(time.perf_counter()-started, 6)
         save_scene(scene, mesh, output / "scene.npz")
         report["status"] = "export_validated"
         save_report(report, output / "report.json")
         lines = [f"# {report['title']}", "", f"Набор данных: **{report['dataset_kind']}**.", "",
                  "STL записан в миллиметрах и проверен после повторного чтения.",
+                 f"Файл STL: `{stl_path}`",
                  "Геометрическая проверка выполнена; статус слайсера: **не проверен**.", "",
                  f"Размеры, мм: {report['validation']['dimensions_mm']}",
                  f"Треугольники: {report['validation']['triangles']}; связных тел: {report['validation']['components']}.",
