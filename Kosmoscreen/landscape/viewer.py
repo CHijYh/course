@@ -21,8 +21,6 @@ def show(path, mode="scene", screenshot=None, *, contour_interval=10.0, top_view
     from matplotlib import get_data_path
     from vtkmodules.vtkCommonCore import VTK_FONT_FILE
 
-    # Встроенные шрифты VTK могут не содержать кириллицу. Этот шрифт входит в комплект
-    # Matplotlib на всех поддерживаемых платформах и не требует отдельной установки.
     font_file = str(Path(get_data_path()) / "fonts/ttf/DejaVuSans.ttf")
     mode_names = {"terrain": "РЕЛЬЕФ", "scene": "СЦЕНА", "united": "ОБЪЕДИНЁННАЯ МОДЕЛЬ",
                   "edges": "РЁБРА ТРЕУГОЛЬНИКОВ", "contours": "ИЗОЛИНИИ"}
@@ -50,8 +48,6 @@ def show(path, mode="scene", screenshot=None, *, contour_interval=10.0, top_view
         faces = mesh.faces if faces is None else faces
         return pv.PolyData(mesh.vertices, np.column_stack((np.full(len(faces), 3), faces)).ravel())
 
-    # Группируем грани по материалу без булева объединения. Три буфера с теми же гранями
-    # отрисовываются быстрее, чем тысячи отдельных объектов VTK.
     groups = {}
     for kind in ("building", "trunk", "crown"):
         vertices, faces, offset = [], [], 0
